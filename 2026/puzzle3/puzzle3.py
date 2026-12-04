@@ -34,22 +34,34 @@ def count_squares(tree_map):
 def count_rotated_squares(tree_map):
     num_rows = len(tree_map)
     num_cols = len(tree_map[0])
-
+    occupied = {
+        (row, col)
+        for row in range(num_rows)
+        for col in range(num_cols)
+        if tree_map[row][col] == '#'
+    }
+    points = sorted(occupied)
     rotated_squares = set()
 
-    for row in range(num_rows):
-        for col in range(num_cols):
-            for i in range(row, num_rows):
-                for j in range(col, num_cols):
-                    if row == i and col == j:
-                        continue
-                    
-                    corner3 = ((row + (j-col)), (col - (i-row)))
-                    corner4 = ((i + (j-col)), (j - (i-row)))
-                    if out_of_bounds(corner3, num_rows, num_cols) or out_of_bounds(corner4, num_rows, num_cols):
-                        continue
-                    if tree_map[row][col] == '#' and tree_map[i][j] == '#' and tree_map[corner3[0]][corner3[1]] == '#' and tree_map[corner4[0]][corner4[1]] == '#':
-                        rotated_squares.add(tuple(sorted(((row, col), (i, j), (corner3[0], corner3[1]), (corner4[0], corner4[1])))))
+    for index, (row, col) in enumerate(points):
+        for other_index in range(index + 1, len(points)):
+            other_row, other_col = points[other_index]
+            if other_col < col:
+                continue
+
+            row_delta = other_row - row
+            col_delta = other_col - col
+            corner3 = (row + col_delta, col - row_delta)
+            corner4 = (other_row + col_delta, other_col - row_delta)
+            if (
+                out_of_bounds(corner3, num_rows, num_cols)
+                or out_of_bounds(corner4, num_rows, num_cols)
+            ):
+                continue
+            if corner3 in occupied and corner4 in occupied:
+                rotated_squares.add(
+                    tuple(sorted(((row, col), (other_row, other_col), corner3, corner4)))
+                )
 
     return len(rotated_squares)
 
