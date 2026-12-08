@@ -57,7 +57,7 @@ def find_location(loc_name, known_locations, between_locations, relative_locatio
     return None, known_locations
 
 def main():
-    file_path = 'puzzle8.txt'
+    file_path = 'puzzle7.txt'
     instructions = read_input(file_path)
     known_locations, between_locations, relative_locations, boundary_locations, all_locations = process_locations(instructions)
     # non_key_locations = all_locations - set(known_locations.keys()) - set(between_locations.keys()) - set(relative_locations.keys()) - set(boundary_locations.keys())

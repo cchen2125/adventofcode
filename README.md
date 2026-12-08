@@ -1,6 +1,12 @@
 This repo houses my advent of code attempts! 
 
-2026/12/2
+**2026/12/7**
+
+Missed a few days and started on puzzle 7. I tried to make the recursive search work for part 2, but ultimately put the puzzle input into ChatGPT and Claude to see what it would do unprompted. Seems like a linear system is the better way, but I didn't want to take the time to implement on my own.
+
+Since I am on the free copilot plan for my personal account, my inline suggestions have been depleted for the month...
+
+**2026/12/2**
 
 2025 was my first year doing the Advent of Code puzzles as the puzzles were being released. I completed a few 2024 puzzles for warm-up. My goal for 2025 was to complete the puzzles with no AI. This was successful until around puzzle 8 onward when I started using AI for high-level approach brainstorming.
 
