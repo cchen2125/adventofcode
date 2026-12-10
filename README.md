@@ -1,5 +1,9 @@
 This repo houses my advent of code attempts! 
 
+**2026/12/10**
+
+Started using copilot chat more since inline suggestions have been depleted. Helped me to go from BFS to A* search on day 10 part 2.
+
 **2026/12/7**
 
 Missed a few days and started on puzzle 7. I tried to make the recursive search work for part 2, but ultimately put the puzzle input into ChatGPT and Claude to see what it would do unprompted. Seems like a linear system is the better way, but I didn't want to take the time to implement on my own.
