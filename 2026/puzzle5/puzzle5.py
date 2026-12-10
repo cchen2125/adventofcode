@@ -53,23 +53,35 @@ def solve_part1(buttons):
                 reachable_set.add(val)
                 val = apply_button(button3, val)
                 reachable_set.add(val)
-
-    print(reachable_set)
     
-    reachable_sum = 0
+    return sum(reachable_set)
 
-    for val in list(reachable_set):
-        reachable_sum += val
+def solve_part2(buttons):
+    reachable_set = {0}
+
+    root_vals_to_check = [0]
+
+    while len(root_vals_to_check) > 0:
+        root_val = root_vals_to_check.pop()
+
+        for button in buttons:
+            new_val = apply_button(button, root_val)
+
+            if new_val > 9999:
+                continue
+            if new_val not in reachable_set:
+                reachable_set.add(new_val)
+                root_vals_to_check.append(new_val)
     
-    return reachable_sum
-
+    return sum(reachable_set)
 
 def main():
     file_path = 'puzzle5.txt'
     buttons = read_input(file_path)
     part1_answer = solve_part1(buttons)
-    print(octal(123))
+    # print(octal(123))
     print(f'Part 1 Answer: {part1_answer}')
+    print(f'Part 2 Answer: {solve_part2(buttons)}')
 
 
 if __name__ == "__main__":
