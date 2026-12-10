@@ -1,3 +1,6 @@
+from collections import deque
+from heapq import heappop, heappush
+
 def read_input(file_path):
     input = open(file_path, 'r').read()
     regions = [[[char for char in line] for line in region.split('\n')] for region in input.split('\n\n')]
@@ -22,7 +25,7 @@ def count_robots(region):
     return num_robots
 
 def get_shortest_path(section):
-    section_height, section_width = len(section), len(section[0])
+    
     paths = [[(1, 1)]]
 
     completed_paths = []
@@ -50,7 +53,6 @@ def get_shortest_path(section):
             min_length = len(path)
     return min_length - 1
 
-
 def solve_p1(regions):
     path_prod = 1    
     for region in regions:
@@ -75,30 +77,66 @@ def check_all_shelter(region, pos):
             return False
     return True
 
+def bfs_dist_from_shelter(section, shift):
+    section_height, section_width = len(section), len(section[0])
+    shelter_pos = (section_height-2, section_width-2+shift)
+    distances = {shelter_pos: 0}
+    queue = deque([shelter_pos])
+
+    while queue:
+        row, col = queue.popleft()
+
+        for next_pos in (
+            (row - 1, col),
+            (row + 1, col),
+            (row, col - 1),
+            (row, col + 1),
+        ):
+            r, c = next_pos
+            if (section[r][c-shift] != '#' and next_pos not in distances):
+                distances[next_pos] = distances[(row, col)] + 1
+                queue.append(next_pos)
+
+    return distances
+
 def get_broadcast_mode_path(region):
+    # print_region(region)
+    
     num_robots = count_robots(region)
     border_idx = [idx for idx in range(0, len(region[0]), len(region[0])//num_robots)]
 
-    global_visited = [tuple([(1, idx+1) for idx in border_idx[:-1]])]
+    start = tuple([(1, idx+1) for idx in border_idx[:-1]])
+    global_visited = {start}
 
-    paths = [[tuple([(1, idx+1) for idx in border_idx[:-1]])]]
-    print_region(region)
+    distance_maps = []
 
-    completed_paths = []
+    for i in range(num_robots):
+        section = [line[border_idx[i]:border_idx[i+1]+1] for line in region]
 
-    while len(paths) != 0:
-        path = paths.pop(0)
-        last_pos = path[-1]
-        # print(path)
+        distance_maps.append(bfs_dist_from_shelter(section, border_idx[i]))
+
+    # print(distance_maps)
+
+    start_h = max(distance_maps[i][bot_pos] for i, bot_pos in enumerate(start))
+    states = [(start_h, 0, start)]
+
+    # completed_paths = []
+
+    best_dist = {start: 0}
+
+    while len(states) != 0:
+        _, dist, last_pos = heappop(states)
+
+        if dist != best_dist.get(last_pos):
+            continue
 
         # check if all in shelter:
         if check_all_shelter(region, last_pos):
-            completed_paths.append(path)
-            continue
+            return dist
+        
+        h = max(distance_maps[i][bot_pos] for i, bot_pos in enumerate(last_pos))
 
-        # check if this path is already longer than a completed path
-        if len(completed_paths) > 0 and len(path) >= len(completed_paths):
-            continue
+        next_states = []
 
         # try moving right
         updated_pos = []
@@ -107,11 +145,7 @@ def get_broadcast_mode_path(region):
                 updated_pos.append((bot_pos[0], bot_pos[1]+1))
             else:
                 updated_pos.append(bot_pos)
-        updated_pos = tuple(updated_pos)
-
-        if updated_pos not in global_visited:
-            paths.append(path + [updated_pos])
-            global_visited.append(updated_pos)
+        next_states.append(tuple(updated_pos))
 
         # try moving left
         updated_pos = []
@@ -120,11 +154,7 @@ def get_broadcast_mode_path(region):
                 updated_pos.append((bot_pos[0], bot_pos[1]-1))
             else:
                 updated_pos.append(bot_pos)
-        updated_pos = tuple(updated_pos)
-
-        if updated_pos not in global_visited:
-            paths.append(path + [updated_pos])
-            global_visited.append(updated_pos)
+        next_states.append(tuple(updated_pos))
 
         # try moving up
         updated_pos = []
@@ -133,11 +163,7 @@ def get_broadcast_mode_path(region):
                 updated_pos.append((bot_pos[0]-1, bot_pos[1]))
             else:
                 updated_pos.append(bot_pos)
-        updated_pos = tuple(updated_pos)
-
-        if updated_pos not in global_visited:
-            paths.append(path + [updated_pos])
-            global_visited.append(updated_pos)
+        next_states.append(tuple(updated_pos))
 
         # try moving down
         updated_pos = []
@@ -146,26 +172,22 @@ def get_broadcast_mode_path(region):
                 updated_pos.append((bot_pos[0]+1, bot_pos[1]))
             else:
                 updated_pos.append(bot_pos)
-        updated_pos = tuple(updated_pos)
+        next_states.append(tuple(updated_pos))
 
-        if updated_pos not in global_visited:
-            paths.append(path + [updated_pos])
-            global_visited.append(updated_pos)
+        for next_state in next_states:
+            next_dist = dist + 1
+
+            if next_dist < best_dist.get(next_state, float("inf")):
+                best_dist[next_state] = next_dist
+                next_h = max(distance_maps[i][bot_pos] for i, bot_pos in enumerate(next_state))
+                heappush(states, (next_dist + next_h, next_dist, next_state))
     
-    # print(completed_paths)
-
-    min_length = len(completed_paths[0])
-    for path in completed_paths:
-        if len(path) < min_length:
-            min_length = len(path)
-    return min_length - 1
-
 def solve_p2(regions):
     path_prod = 1
     for region in regions:
 
         path_length = get_broadcast_mode_path(region)
-        print(path_length)
+        # print(path_length)
 
         path_prod *= path_length
     
