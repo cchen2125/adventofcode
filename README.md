@@ -2,7 +2,7 @@ This repo houses my advent of code attempts!
 
 **2026/12/10**
 
-Started using copilot chat more since inline suggestions have been depleted. Helped me to go from BFS to A* search on day 10 part 2.
+Started using copilot chat more since inline suggestions have been depleted. Helped me to go from BFS to A* search on day 10 part 2 and implement faster cycle checking for day 9 part 2.
 
 **2026/12/7**
 
