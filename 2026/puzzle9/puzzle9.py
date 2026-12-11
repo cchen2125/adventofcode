@@ -1,3 +1,5 @@
+from copy import deepcopy
+
 def read_input(file_path):
     input = open(file_path, 'r').read().strip().splitlines()
     grid = [list(line) for line in input]
@@ -131,8 +133,9 @@ def get_viable_input(grid, i, j):
         return grid[i][j]
     viable_inputs = {'|', '-', 'F', '7', 'L', 'J'}
 
-    if check_unique_known(grid, i, j) != '.':
-        return list(viable_inputs)
+    # if check_unique_known(grid, i, j) != '.':
+    #     print('unique_answer')
+    #     return check_unique_known(grid, i, j)
     
     up_connects = {'|', 'L', 'J'}
     down_connects = {'|', '7', 'F'}
@@ -147,21 +150,26 @@ def get_viable_input(grid, i, j):
     if j != 0:
         if grid[i][j-1] in right_connects:
             viable_inputs = viable_inputs & left_connects
-        if grid[i][j-1] in right_blocks:
-            viable_inputs = viable_inputs - left_connects
     if i != 0:
         if grid[i-1][j] in down_connects:
             viable_inputs = viable_inputs & up_connects
-        if grid[i-1][j] in down_blocks:
-            viable_inputs = viable_inputs - up_connects
     if j != len(grid[0]) - 1: 
         if grid[i][j+1] in left_connects:
             viable_inputs = viable_inputs & right_connects
-        if grid[i][j+1] in left_blocks:
-            viable_inputs = viable_inputs - right_connects
     if i != len(grid) - 1:
         if grid[i+1][j] in up_connects:
             viable_inputs = viable_inputs & down_connects
+
+    if j != 0:
+        if grid[i][j-1] in right_blocks:
+            viable_inputs = viable_inputs - left_connects
+    if i != 0:
+        if grid[i-1][j] in down_blocks:
+            viable_inputs = viable_inputs - up_connects
+    if j != len(grid[0]) - 1: 
+        if grid[i][j+1] in left_blocks:
+            viable_inputs = viable_inputs - right_connects
+    if i != len(grid) - 1:
         if grid[i+1][j] in up_blocks:
             viable_inputs = viable_inputs - down_connects
 
@@ -176,11 +184,82 @@ def get_viable_input(grid, i, j):
     
     return list(viable_inputs)
 
-def check_cycle_length(test_grid, i, j):
-    start = (i, j)
+def empty_traverse(grid, start):
+    prev_pos = start
+    curr_pos = traverse(grid, prev_pos)
 
-    visited = [start]
+    while grid[curr_pos[0]][curr_pos[1]] != '.':
+        next_pos = traverse(grid, curr_pos, prev_pos)
+        prev_pos = curr_pos
+        curr_pos = next_pos
     
+    return curr_pos
+
+
+def traverse(grid, curr_pos, prev_pos=None):
+    curr_input = grid[curr_pos[0]][curr_pos[1]]
+
+    # if curr_input == '.':
+    #     return curr_pos
+
+    down = (curr_pos[0]+1, curr_pos[1])
+    up = (curr_pos[0]-1, curr_pos[1])
+    right = (curr_pos[0], curr_pos[1]+1)
+    left = (curr_pos[0], curr_pos[1]-1)
+
+    # if no prev provided, try to pick one that isn't a period
+    if prev_pos is None:
+        if curr_input == 'F':
+            return right if grid[right[0]][right[1]] != '.' else down
+        if curr_input == '7':
+            return left if grid[left[0]][left[1]] != '.' else down
+        if curr_input == 'L':
+            return right if grid[right[0]][right[1]] != '.' else up
+        if curr_input == 'J':
+            return left if grid[left[0]][left[1]] != '.' else up
+        if curr_input == '-':
+            return  left if grid[left[0]][left[1]] != '.' else right
+        if curr_input == '|':
+            return up if grid[up[0]][up[1]] != '.' else down
+        
+
+    if curr_input == 'F':
+        return right if right != prev_pos else down
+    if curr_input == '7':
+        return left if left != prev_pos else down
+    if curr_input == 'L':
+        return right if right != prev_pos else up
+    if curr_input == 'J':
+        return left if left != prev_pos else up
+    if curr_input == '-':
+        return left if left != prev_pos else right
+    if curr_input == '|':
+        return up if up != prev_pos else down
+    
+
+def check_cycle_length(grid, i, j):
+    start = (i, j)
+    prev_pos = start
+    curr_pos = traverse(grid, start)
+
+    # print(curr_pos)
+
+    if grid[curr_pos[0]][curr_pos[1]] == '.':
+        return 0
+
+    length = 1
+
+    while curr_pos != start:
+        next_pos = traverse(grid, curr_pos,prev_pos)
+        # print(next_pos)
+        if grid[next_pos[0]][next_pos[1]] == '.':
+            return 0
+
+        length += 1
+        prev_pos = curr_pos
+        curr_pos = next_pos
+    
+    return length
     
 
 def get_fully_connected_grid(grid):
@@ -192,13 +271,42 @@ def get_fully_connected_grid(grid):
                 viable_inputs = get_viable_input(grid, i, j)
                 # print(i, j, viable_inputs)
                 for viable_input in viable_inputs:
-                    grid_checks.append((grid, (i,j), viable_input))
+                    grid_checks.append((deepcopy(grid), (i,j), viable_input))
+                break
+        else:
+            continue
+        break
+    
+    num_spots = 0
+
+    for i in range(len(grid)):
+        for j in range(len(grid[0])):
+            if grid[i][j] != '#':
+                num_spots += 1
     
     while len(grid_checks) != 0:
+    # for i in range(20):
         test_grid, (i, j), viable_input = grid_checks.pop()
         
         test_grid[i][j] = viable_input
         cycle_length = check_cycle_length(test_grid, i, j)
+
+        # print_grid(test_grid)
+        # print((i,j), viable_input)
+        # print(cycle_length)
+
+        if cycle_length == 0:
+            next_pos = empty_traverse(test_grid, (i, j))
+            viable_inputs = get_viable_input(test_grid, next_pos[0], next_pos[1])
+            # print(next_pos, viable_inputs)
+            for viable_input in viable_inputs:
+                grid_checks.append((deepcopy(test_grid), next_pos, viable_input))
+        
+        if cycle_length == num_spots:
+            return test_grid
+
+        # if cycle_length == num_spots:
+        #     return test_grid
     
     return None
     
@@ -206,17 +314,18 @@ def get_fully_connected_grid(grid):
 def solve_p2(grid):
 
     fully_connected_grid = get_fully_connected_grid(grid)
+    print_grid(fully_connected_grid)
 
     print_time = 0
 
     for i in range(len(grid)):
         for j in range(len(grid[0])):
-            print_time += get_print_time(grid[i][j], i, j)
+            print_time += get_print_time(fully_connected_grid[i][j], i, j)
 
     return print_time
 
 def main():
-    file_path = 'puzzle9_ex_large.txt'
+    file_path = 'puzzle9.txt'
     grid = read_input(file_path)
     # print_grid(grid)
     # print()
@@ -225,7 +334,7 @@ def main():
     print_grid(updated_grid)
     # print()
     print(f"Part 1 Answer: {print_time}")
-    solve_p2(updated_grid)
+    print(f"Part 2 Answer: {solve_p2(updated_grid)}")
 
     
     
