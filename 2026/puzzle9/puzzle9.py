@@ -1,3 +1,4 @@
+from collections import deque
 from copy import deepcopy
 
 def read_input(file_path):
@@ -261,7 +262,6 @@ def check_cycle_length(grid, i, j):
     
     return length
     
-
 def get_fully_connected_grid(grid):
     grid_checks = []
 
@@ -309,11 +309,189 @@ def get_fully_connected_grid(grid):
         #     return test_grid
     
     return None
+
+def get_fully_connected_grid_optimized(grid):
+    shapes = ('|', '-', 'F', '7', 'L', 'J')
+    # A shape bit marks one possible tile in a cell's domain.
+    shape_bits = {shape: 1 << i for i, shape in enumerate(shapes)}
+    all_shapes = (1 << len(shapes)) - 1
+    # One bit per direction; each shape's mask marks the sides it connects.
+    up, right, down, left = 1, 2, 4, 8
+    openings = {
+        '|': up | down, '-': left | right, 'F': right | down,
+        '7': left | down, 'L': up | right, 'J': up | left,
+    }
+    # Each tuple gives the grid step, this cell's side, and the neighbor's matching side.
+    directions = (
+        (-1, 0, up, down), (0, 1, right, left),
+        (1, 0, down, up), (0, -1, left, right),
+    )
+    # For each direction, this mask identifies shapes that have an opening there.
+    shapes_with_opening = {
+        direction: sum(
+            shape_bits[s] for s in shapes if openings[s] & direction
+        )
+        for direction in (up, right, down, left)
+    }
+
+    positions = [
+        (i, j) for i in range(len(grid)) for j in range(len(grid[0]))
+        if grid[i][j] != '#'
+    ]
+    if not positions:
+        return None
+    indices = {pos: index for index, pos in enumerate(positions)}
+    # A loop alternates checkerboard colors, so each color must have equal cells.
+    checkerboard_counts = [
+        sum((i + j) % 2 == color for i, j in positions)
+        for color in (0, 1)
+    ]
+    if checkerboard_counts[0] != checkerboard_counts[1]:
+        return None
+
+    # Each domain is a bitmask of shapes allowed at that cell; fixed tiles start with one choice.
+    domains = []
+    for i, j in positions:
+        tile = grid[i][j]
+        domain = shape_bits.get(tile, all_shapes) if tile == '.' or tile in shapes else 0
+        if not domain:
+            raise ValueError(f"Unexpected tile {tile!r} at {(i, j)}")
+        for di, dj, opening, _ in directions:
+            neighbor = (i + di, j + dj)
+            if neighbor not in indices:
+                domain &= all_shapes ^ shapes_with_opening[opening]
+        if not domain:
+            return None
+        domains.append(domain)
+
+    # Store each neighboring open-cell pair once, with masks for matching openings.
+    # incident lets propagation quickly find the other edges touching a changed cell.
+    edges = []
+    incident = [[] for _ in positions]
+    for index, (i, j) in enumerate(positions):
+        for di, dj, opening, opposite in directions:
+            neighbor = indices.get((i + di, j + dj))
+            if neighbor is not None and neighbor > index:
+                edge = len(edges)
+                edges.append((
+                    index, neighbor,
+                    shapes_with_opening[opening],
+                    shapes_with_opening[opposite],
+                ))
+                incident[index].append(edge)
+                incident[neighbor].append(edge)
+
+    trail = []
+
+    def propagate(seed):
+        # Keep neighboring cells' domains consistent: an edge is open at both ends or neither.
+        queue = deque(seed)
+        queued = set(seed)
+        while queue:
+            edge = queue.popleft()
+            queued.remove(edge)
+            a, b, open_a, open_b = edges[edge]
+            old_a, old_b = domains[a], domains[b]
+            new_a = (old_a & open_a if old_b & open_b else 0) | (
+                old_a & (all_shapes ^ open_a) if old_b & (all_shapes ^ open_b) else 0
+            )
+            new_b = (old_b & open_b if old_a & open_a else 0) | (
+                old_b & (all_shapes ^ open_b) if old_a & (all_shapes ^ open_a) else 0
+            )
+            if not new_a or not new_b:
+                return False
+            for cell, old, new in ((a, old_a, new_a), (b, old_b, new_b)):
+                if new != old:
+                    trail.append((cell, old))
+                    domains[cell] = new
+                    for other in incident[cell]:
+                        if other != edge and other not in queued:
+                            queue.append(other)
+                            queued.add(other)
+        return True
+
+    def possible():
+        # Prune if any cell has fewer than two possible links, or the open cells disconnect.
+        links = [[] for _ in positions]
+        forced = [[] for _ in positions]
+        for a, b, open_a, open_b in edges:
+            da, db = domains[a], domains[b]
+            if da & open_a and db & open_b:
+                links[a].append(b)
+                links[b].append(a)
+            if not da & (all_shapes ^ open_a) and not db & (all_shapes ^ open_b):
+                forced[a].append(b)
+                forced[b].append(a)
+        if any(len(neighbors) < 2 for neighbors in links):
+            return False
+
+        seen = {0}
+        queue = deque([0])
+        while queue:
+            for neighbor in links[queue.popleft()]:
+                if neighbor not in seen:
+                    seen.add(neighbor)
+                    queue.append(neighbor)
+        if len(seen) != len(positions):
+            return False
+
+        seen.clear()
+        for start in range(len(positions)):
+            if start in seen:
+                continue
+            component, queue = [], deque([start])
+            seen.add(start)
+            while queue:
+                cell = queue.popleft()
+                component.append(cell)
+                for neighbor in forced[cell]:
+                    if neighbor not in seen:
+                        seen.add(neighbor)
+                        queue.append(neighbor)
+            # A fully forced smaller loop can never connect to the remaining cells.
+            if len(component) < len(positions) and all(len(forced[cell]) == 2 for cell in component):
+                return False
+        return True
+
+    if not propagate(range(len(edges))) or not possible():
+        return None
+
+    frames = []
+    while True:
+        undecided = [i for i, domain in enumerate(domains) if domain & (domain - 1)]
+        if not undecided:
+            result = [row[:] for row in grid]
+            for index, (i, j) in enumerate(positions):
+                result[i][j] = shapes[domains[index].bit_length() - 1]
+            return result
+
+        # Branch on the most constrained cell to expose contradictions early.
+        cell = min(undecided, key=lambda i: bin(domains[i]).count('1'))
+        choices = [shape_bits[s] for s in shapes if domains[cell] & shape_bits[s]]
+        frames.append([cell, choices, 0, len(trail)])
+        while frames:
+            cell, choices, next_choice, mark = frames[-1]
+            # Undo the previous trial before trying the next shape.
+            while len(trail) > mark:
+                changed, old = trail.pop()
+                domains[changed] = old
+            if next_choice == len(choices):
+                frames.pop()
+                continue
+            frames[-1][2] += 1
+            trail.append((cell, domains[cell]))
+            domains[cell] = choices[next_choice]
+            if propagate(incident[cell]) and possible():
+                break
+        else:
+            return None
     
 
 def solve_p2(grid):
 
-    fully_connected_grid = get_fully_connected_grid(grid)
+    fully_connected_grid = get_fully_connected_grid_optimized(grid)
+    if fully_connected_grid is None:
+        raise ValueError("No single loop can include every non-wall cell")
     print_grid(fully_connected_grid)
 
     print_time = 0
