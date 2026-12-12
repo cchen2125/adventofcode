@@ -1,5 +1,9 @@
 This repo houses my advent of code attempts! 
 
+**2026/12/12**
+
+I had a solution for puzzle 11 part 2 that worked on the example, but ran into a memory error for the full input. Started the process for a new methodology, and used claude to complete in my code style.
+
 **2026/12/10**
 
 Started using copilot chat more since inline suggestions have been depleted. Helped me to go from BFS to A* search on day 10 part 2 and implement faster cycle checking for day 9 part 2.
