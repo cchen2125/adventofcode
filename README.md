@@ -1,5 +1,9 @@
 This repo houses my advent of code attempts! 
 
+**2026/12/13**
+
+Completed puzzle 12! Proud of my performance on this one, as I did not use any AI assistance for writing code or thinking of the overall solution approach. Only used Claude to print out maps to help with verification.
+
 **2026/12/12**
 
 I had a solution for puzzle 11 part 2 that worked on the example, but ran into a memory error for the full input. Started the process for a new methodology, and used claude to complete in my code style.
